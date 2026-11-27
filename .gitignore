@@ -1,2 +1,5 @@
 .vscode
 *.pdf
+*.c
+*.o
+*.

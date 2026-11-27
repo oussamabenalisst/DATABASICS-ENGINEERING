@@ -1,0 +1,18 @@
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+
+int main(void)
+{
+    EXEC SQL BEGIN DECLARE SECTION ;
+    char filiere[11] = "GL";
+    int nb;
+    EXEC SQL END DECLARE SECTION;
+    EXEC SQL CONNECT :username IDENTIFIED BY :password;
+
+    EXEC SQL SELECT COUNT(*) INTO :nb FROM etudiant WHERE filiere = :filiere;
+
+    printf("Etudiants en %s : %d\n", filiere, nb);
+
+    EXEC SQL COMMIT WORK RELEASE;
+    return 0;
+}
