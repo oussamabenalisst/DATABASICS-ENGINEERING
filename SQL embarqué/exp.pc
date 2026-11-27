@@ -6,6 +6,8 @@ int main(void)
     EXEC SQL BEGIN DECLARE SECTION ;
     char filiere[11] = "GL";
     int nb;
+    char username[255];
+    char password[255];
     EXEC SQL END DECLARE SECTION;
     EXEC SQL CONNECT :username IDENTIFIED BY :password;
 
