@@ -15,6 +15,7 @@ Les fichiers `.md` ci-dessous fournissent des explications détaillées pour cha
 | TD1 — Révision SQL              | `TD1 Révision SQL.md` | [Sql Revision/TD1 Révision SQL.md](https://github.com/oussamabenalisst/DATABASICS-ENGINEERING/blob/main/Sql%20Revision/TD1%20R%C3%A9vision%20SQL.md)                                                        | Corrigé complet du TD1 : création de tables, insertions, requêtes simples, fonctions d'agrégation, jointures, `GROUP BY`, `HAVING`, questions théoriques.                                            |
 | TD2 — Révision Bases de Données | `TD2 revision.md`     | [Sql Revision/TD2 revision.md](https://github.com/oussamabenalisst/DATABASICS-ENGINEERING/blob/main/Sql%20Revision/TD2%20revision.md)                                                                       | Corrigé complet du TD2 : questions de cours (Vrai/Faux), modélisation E/A et relationnelle, algèbre relationnelle, LDD/LMD, interrogations SQL, normalisation, transactions ACID, index, triggers.   |
 | SQL Embarqué (Embedded SQL)     | `SQLEmbarqué.md`      | [SQL Embarqué/SQLEmbarqué.md](https://github.com/oussamabenalisst/DATABASICS-ENGINEERING/blob/main/SQL%20embarqu%C3%A9/SQLEmbarqu%C3%A9.md)                                                                 | Résumé du chapitre 2 : SQL embarqué (Embedded SQL) avec le langage C et PostgreSQL. Explications sur la syntaxe, les variables hôtes, les curseurs, la précompilation, le SQL statique et dynamique. |
+| PostgreSQL / PL/pgSQL           | `PostgreSQL.md`       | [Langages de 4ème génération actuels/PostgreSQL/PostgreSQL.md](https://github.com/oussamabenalisst/DATABASICS-ENGINEERING/blob/main/Langages%20de%204%C3%A8me%20g%C3%A9n%C3%A9ration%20%20actuels/PostgreSQL/PostgreSQL.md) | Explication complète de PL/pgSQL : procédures stockées, variables, gestion des erreurs, `RAISE NOTICE`, `INTO STRICT`, différences avec Oracle PL/SQL. Exercice du fichier `PostgreSQL.session.sql`. |
 
 ---
 
@@ -45,7 +46,8 @@ database iteam/
 │   │   └── tp2.sql
 │   ├── Functions.md                          # Résumé des fonctions SQL Oracle
 │   └── PostgreSQL/
-│       └── PostgreSQL.session.sql
+│       ├── PostgreSQL.session.sql
+│       └── PostgreSQL.md                         # Explication PL/pgSQL en français
 └── Sql Revision/
     ├── TD1 Révision SQL.md                   # Corrigé TD1
     └── TD2 revision.md                       # Corrigé TD2
