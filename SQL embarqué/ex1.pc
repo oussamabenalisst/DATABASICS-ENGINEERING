@@ -1,0 +1,18 @@
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+int main(void)
+{
+ EXEC SQL BEGIN DECLARE SECTION;
+ char v_code[11] = "POO";
+ char v_intitule[100];
+ double v_coef;
+ EXEC SQL END DECLARE SECTION;
+ EXEC SQL CONNECT TO universite USER etudiant;
+ EXEC SQL SELECT intitule, coefficient
+ INTO :v_intitule, :v_coef
+ FROM module
+ WHERE code_module = :v_code;
+ printf("%s (coef %.0f)\n", v_intitule , v_coef);
+ EXEC SQL DISCONNECT;
+ return 0;
+}
