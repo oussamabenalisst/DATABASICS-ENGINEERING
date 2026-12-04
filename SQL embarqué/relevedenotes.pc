@@ -1,0 +1,61 @@
+#include <stdio.h>
+#include <stdlib.h>
+EXEC SQL INCLUDE sqlca;
+
+int main(int argc, char *argv[]) {
+    EXEC SQL BEGIN DECLARE SECTION;
+        int v_id;
+        char v_nom[51], v_prenom[51], v_intitule[101];
+        double v_coef, v_note, v_moy;
+        short i_moy;
+    EXEC SQL END DECLARE SECTION;
+
+    v_id = (argc > 1) ? atoi(argv[1]) : 1;
+
+    EXEC SQL WHENEVER SQLERROR GOTO erreur;
+    EXEC SQL CONNECT TO universite USER etudiant;
+
+    /* ---- 1. Identité de l'étudiant ---- */
+    EXEC SQL SELECT nom, prenom INTO :v_nom, :v_prenom
+    FROM etudiant WHERE id_etudiant = :v_id;
+    if (sqlca.sqlcode == 100) {
+        printf("Aucun étudiant avec le numéro %d\n", v_id);
+        EXEC SQL DISCONNECT;
+        return 1;
+    }
+    printf("Relevé de notes de %s %s\n", v_prenom, v_nom);
+    printf("--------------------------------------\n");
+
+    /* ---- 2. Notes de l'étudiant (curseur) ---- */
+    EXEC SQL DECLARE c_notes CURSOR FOR
+        SELECT m.intitule, m.coefficient, n.note
+        FROM note n JOIN module m ON m.code_module = n.code_module
+        WHERE n.id_etudiant = :v_id
+        ORDER BY m.intitule;
+    EXEC SQL OPEN c_notes;
+    EXEC SQL WHENEVER NOT FOUND DO BREAK;
+        for (;;) {
+            EXEC SQL FETCH c_notes INTO :v_intitule, :v_coef, :v_note;
+            printf("%s : %.2f (coef %.0f)\n", v_intitule, v_note, v_coef);
+        }
+    EXEC SQL WHENEVER NOT FOUND CONTINUE;
+    EXEC SQL CLOSE c_notes;
+
+    /* ---- 3. Moyenne : fonction du chapitre 1 ---- */
+    EXEC SQL SELECT moyenne_etudiant(:v_id) INTO :v_moy :i_moy;
+    if (i_moy == -1) printf("Moyenne : N/A\n");
+    else printf("Moyenne : %.2f\n", v_moy);
+
+    /* ---- 4. Fin normale ---- */
+    EXEC SQL COMMIT;
+    EXEC SQL DISCONNECT;
+    return 0;
+}
+
+erreur:
+    EXEC SQL WHENEVER SQLERROR CONTINUE;
+    printf(stderr, "Erreur SQL %ld : %s\n", sqlca.sqlcode, 
+    sqlca.sqlerrm.sqlerrmc);
+    EXEC SQL ROLLBACK;
+    EXEC SQL DISCONNECT;
+    return 1;
