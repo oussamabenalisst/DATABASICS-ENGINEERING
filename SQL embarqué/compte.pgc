@@ -1,0 +1,29 @@
+#include <stdio.h>
+#include <string.h>
+EXEC SQL INCLUDE sqlca;
+
+int main(int argc, char *argv[]){
+    EXEC SQL WHENEVER SQLERROR GOTO erreur;
+    EXEC SQL CONNECT TO universite USER etudiant;
+
+    EXEC SQL BEGIN DECLARE SECTION;
+        char v_code[11]
+        int v_num;
+    EXEC SQL END DECLARE SECTION;
+    v_code = (argc > 2) ? argv[1] : '';
+
+    EXEC SQL SELECT count(*) into :v_num from etudiant WHERE filiere = :v_code
+    EXEC SQL WHENEVER NOT FOUND DO error;
+    nvl(v_num , 0);
+
+    if (v_num ==0){
+        printf("Aucun étudiant en filière %s" , v_code)
+        EXEC SQL DISCONNECT;
+        return 1;
+    }
+
+    printf("num = %d",v_num);
+    
+    EXEC SQL DISCONNECT;
+    return 0;
+}
