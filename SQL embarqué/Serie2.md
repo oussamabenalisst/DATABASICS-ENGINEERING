@@ -23,6 +23,39 @@ CREATE TABLE emprunt (
 CREATE SEQUENCE seq_emprunt START WITH 8; -- numérotation des emprunts
 ```
 
+### Table livre
+
+| id_livre | titre               | auteur        | annee | disponibles |
+| -------- | ------------------- | ------------- | ----- | ----------- |
+| 1        | Le Petit Prince     | Saint-Exupéry | 1943  | 3           |
+| 2        | L'Étranger          | Camus         | 1942  | 2           |
+| 3        | La Peste            | Camus         | 1947  | 0           |
+| 4        | Les Misérables      | Hugo          | 1862  | 1           |
+| 5        | Notre-Dame de Paris | Hugo          | 1831  | 2           |
+| 6        | Bases de données    | Gardarin      | 2003  | 4           |
+
+### Table adherent
+
+| id_adherent | nom       | prenom  | ville  |
+| ----------- | --------- | ------- | ------ |
+| 1           | Ben Salah | Yasmine | Tunis  |
+| 2           | Trabelsi  | Karim   | Sfax   |
+| 3           | Mejri     | Salma   | Tunis  |
+| 4           | Haddad    | Omar    | Sousse |
+| 5           | Zouari    | Lina    | NUL    |
+
+### Table emprunt
+
+| id_emprunt | id_livre | id_adherent | date_emprunt | date_retour |
+| ---------- | -------- | ----------- | ------------ | ----------- |
+| 1          | 1        | 1           | 2026-10-01   | 2026-10-15  |
+| 2          | 3        | 1           | 2026-10-20   | NULL        |
+| 3          | 2        | 2           | 2026-10-05   | 2026-10-19  |
+| 4          | 3        | 3           | 2026-11-02   | NULL        |
+| 5          | 4        | 2           | 2026-11-03   | NULL        |
+| 6          | 6        | 3           | 2026-11-10   | 2026-11-20  |
+| 7          | 1        | 2           | 2026-11-12   | NULL        |
+
 # Série n° 2 — SQL embarqué
 
 ## Exercice 1 — Questions de cours
@@ -298,8 +331,8 @@ return 0;
 ### 2. Écrivez exactement ce qu'affiche le programme.
 
 ```
-Titre du livre 1 : NON RENDU
 Titre du livre 2 : rendu le 2024-05-01
+Titre du livre 1 : NON RENDU
 Emprunts en cours : 1
 ```
 
@@ -335,6 +368,7 @@ Si `v_adh` vaut 4, le programme exécutera la requête pour récupérer les empr
 
 ```
 Emprunts en cours : 0
+
 ```
 
 ### 6. Un étudiant supprime la ligne 34 (WHENEVER NOT FOUND CONTINUE). Son programme compile-t-il encore ? Expliquez.
@@ -409,7 +443,9 @@ int main(void) {
 
 ```
 Ben Salah Yasmine (Tunis) : 2 emprunt(s), 1 en cours
-Kefi Ahmed (ville inconnue) : 0 emprunt(s), 0 en cours
+Haddad Omar (Sousse) : 0 emprunt(s), 0 en cours
+Mejri Salma (Tunis) : 2 emprunt(s), 1 en cours
+Trabelsi Karim (Sfax) : 3 emprunt(s), 2 en cours
 Zouari Lina (ville inconnue) : 0 emprunt(s), 0 en cours
 ```
 
@@ -456,4 +492,203 @@ int main(int argc, char *argv[]) {
 }
 ```
 
+### Exercice 7 — Transactions : emprunter et rendre un livre
+
+Partie A — Emprunter
+
+Écrivez le programme emprunter.pgc, lancé avec un numéro de livre et un numéro d'adhérent
+(./emprunter 6 4), qui respecte les règles suivantes :
+
+- si le livre n'existe pas → afficher « Livre n inexistant » et s'arrêter ;
+- s'il ne reste aucun exemplaire (disponibles = 0) → afficher « titre : aucun exemplaire disponible »
+  et s'arrêter ;
+- sinon : obtenir un numéro d'emprunt avec nextval('seq_emprunt'), insérer l'emprunt (date du
+  jour, date de retour NULL), diminuer disponibles de 1, valider, puis afficher « Emprunt n° k
+  enregistré : titre (il reste r exemplaire(s)) » ;
+- en cas d'erreur SQL (par exemple un adhérent inexistant) → afficher le message d'erreur, annuler
+  toute la transaction et afficher « Emprunt annulé ».
+
+### 1. Écrivez le programme.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+EXEC SQL INCLUDE sqlca;
+
+int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s <id_livre> <id_adherent>\n", argv[0]);
+        return 1;
+    }
+
+    int v_id_livre = atoi(argv[1]);
+    int v_id_adherent = atoi(argv[2]);
+    char v_titre[81];
+    int v_disponibles;
+    int v_emprunt_id;
+
+    EXEC SQL CONNECT TO bibliotheque USER etudiant;
+
+    EXEC SQL WHENEVER SQLERROR GOTO error;
+
+    EXEC SQL SELECT titre, disponibles INTO :v_titre, :v_disponibles
+             FROM livre WHERE id_livre = :v_id_livre;
+
+    if (sqlca.sqlcode == 100) {
+        printf("Livre %d inexistant\n", v_id_livre);
+        EXEC SQL DISCONNECT;
+        return 1;
+    }
+
+    if (v_disponibles == 0) {
+        printf("%s : aucun exemplaire disponible\n", v_titre);
+        EXEC SQL DISCONNECT;
+        return 1;
+    }
+
+    // Obtenir un numéro d'emprunt
+    EXEC SQL SELECT nextval('seq_emprunt') INTO :v_emprunt_id;
+
+    // Insérer l'emprunt
+    EXEC SQL INSERT INTO emprunt (id_emprunt, id_livre, id_adherent, date_emprunt, date_retour)
+             VALUES (:v_emprunt_id, :v_id_livre, :v_id_adherent, CURRENT_DATE, NULL);
+
+    // Diminuer le nombre d'exemplaires disponibles
+    EXEC SQL UPDATE livre SET disponibles = disponibles - 1 WHERE id_livre = :v_id_livre;
+
+    // Valider la transaction
+    EXEC SQL COMMIT;
+
+    printf("Emprunt n° %d enregistré : %s (il reste %d exemplaire(s))\n", v_emprunt_id, v_titre, v_disponibles - 1);
+
+    EXEC SQL DISCONNECT;
+    return 0;
+
+error:
+    printf("Erreur SQL : %s\n", sqlca.sqlerrm.sqlerrmc);
+    EXEC SQL ROLLBACK;
+    printf("Emprunt annulé\n");
+    EXEC SQL DISCONNECT;
+    return 1;
+}
+```
+
+### 2. On lance successivement, sur les données initiales : ./emprunter 6 4, ./emprunter 3 4, ./emprunter 6 99, puis ./emprunter 5 4. Donnez l'affichage de chaque appel et l'état de la colonne disponibles des livres 5 et 6 à la fin.
+
+- Pour `./emprunter 6 4` :
+
+```
+Emprunt n° 8 enregistré : Bases de données (il reste 3 exemplaire(s))
+```
+
+- Pour `./emprunter 3 4` :
+
+```
+La Peste : aucun exemplaire disponible
+```
+
+- Pour `./emprunter 6 99` :
+
+```
+Erreur SQL : relation "adherent" n'existe pas
+Emprunt annulé
+```
+
+- Pour `./emprunter 5 4` :
+
+```
+Emprunt n° 9 enregistré : Notre-Dame de Paris (il reste 1 exemplaire(s))
+```
+
+- État final de la colonne `disponibles` :
+  - Livre 5 (Notre-Dame de Paris) : 1 exemplaire disponible
+  - Livre 6 (Bases de données) : 3 exemplaires disponibles
+
+### 3. Le dernier emprunt n'a pas le numéro 9. Pourquoi ? Est-ce un problème ?
+
+Le dernier emprunt n'a pas le numéro 9 car le numéro d'emprunt est généré par la séquence `seq_emprunt`, qui est incrémentée à chaque appel de `nextval`. Si un emprunt échoue (comme dans le cas de `./emprunter 6 99`), la séquence a quand même été incrémentée, ce qui signifie que le prochain numéro d'emprunt disponible sera supérieur à celui attendu.
+
+### 4. Pourquoi l'INSERT et l'UPDATE doivent-ils faire partie de la même transaction ? Décrivez ce qui pourrait arriver sinon.
+
+L'INSERT et l'UPDATE doivent faire partie de la même transaction pour garantir l'intégrité des données. Si ces deux opérations ne sont pas exécutées dans une transaction unique, il est possible que l'une réussisse tandis que l'autre échoue, ce qui pourrait entraîner un état incohérent dans la base de données.
+
+### 5. Que se passe-t-il si on oublie le COMMIT ? Le programme affiche-t-il une erreur ?
+
+Si on oublie le COMMIT, les modifications apportées par l'INSERT et l'UPDATE ne seront pas enregistrées de manière permanente dans la base de données. Le programme ne génèrera pas d'erreur immédiate, mais les changements effectués seront perdus lorsque la connexion à la base de données sera fermée ou que le programme se terminera. Cela signifie que les emprunts enregistrés et les mises à jour du nombre d'exemplaires disponibles ne seront pas reflétés dans la base de données, ce qui peut entraîner des incohérences et des problèmes pour les utilisateurs ultérieurs.
+
+Partie B — Rendre
+
+Écrivez le programme rendre.pgc, lancé avec un numéro d'emprunt (./rendre 5), qui enregistre le
+retour du livre :
+
+- mettre date_retour à la date du jour, seulement si l'emprunt n'est pas déjà rendu ;
+- si aucune ligne n'a été modifiée → afficher « Emprunt n introuvable ou déjà rendu » ;
+- sinon → augmenter de 1 les exemplaires disponibles du livre concerné, valider et afficher « Retour
+  enregistré pour l'emprunt n ».
+
+### 6. Écrivez le programme. Indice : utilisez sqlca.sqlerrd[2].
+
+```c
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <id_emprunt>\n", argv[0]);
+        return 1;
+    }
+
+    int v_id_emprunt = atoi(argv[1]);
+    int v_id_livre;
+
+    EXEC SQL CONNECT TO bibliotheque USER etudiant;
+
+    EXEC SQL WHENEVER SQLERROR GOTO error;
+
+    // Mettre à jour la date de retour si l'emprunt n'est pas déjà rendu
+    EXEC SQL UPDATE emprunt
+             SET date_retour = CURRENT_DATE
+             WHERE id_emprunt = :v_id_emprunt AND date_retour IS NULL;
+
+    if (sqlca.sqlerrd[2] == 0) {
+        printf("Emprunt %d introuvable ou déjà rendu\n", v_id_emprunt);
+        EXEC SQL DISCONNECT;
+        return 1;
+    }
+
+    // Récupérer l'id du livre concerné par l'emprunt
+    EXEC SQL SELECT id_livre INTO :v_id_livre FROM emprunt WHERE id_emprunt = :v_id_emprunt;
+
+    // Augmenter le nombre d'exemplaires disponibles du livre concerné
+    EXEC SQL UPDATE livre SET disponibles = disponibles + 1 WHERE id_livre = :v_id_livre;
+
+    // Valider la transaction
+    EXEC SQL COMMIT;
+
+    printf("Retour enregistré pour l'emprunt %d\n", v_id_emprunt);
+
+    EXEC SQL DISCONNECT;
+    return 0;
+}
+```
+
+### 7. Donnez l'affichage de ./rendre 5, ./rendre 3 et ./rendre 50
+
+- Pour `./rendre 5` :
+
+```
+Retour enregistré pour l'emprunt 5
+```
+
+- Pour `./rendre 3` :
+
+```
+Emprunt 3 introuvable ou déjà rendu
+```
+
+- Pour `./rendre 50` :
+
+```
+Emprunt 50 introuvable ou déjà rendu
+```
 
