@@ -130,7 +130,7 @@ b) printf("Titre : %s\n", :v_titre);
 c) EXEC SQL SELECT COUNT(*) INTO :v_nb FROM :v_table;
 d) EXEC SQL SELECT ville INTO :v_ville, :i_ville
  FROM adherent WHERE id_adherent = 5;
-e) char v_auteur[40]; /* pour la colonne auteur VARCHAR(40) */
+e) char v_auteur[40];
 f) v_titre = "La Peste";
 g) EXEC SQL UPDATE livre SET disponibles = disponibles - 1
  WHERE id_livre = :v_id;
@@ -169,3 +169,73 @@ if (sqlca.sqlcode != 0) {
     printf("Adhérent inséré avec succès.\n");
 }
 ```
+
+## Exercice 4 — Compléter un programme
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+EXEC SQL ①____________________;
+
+int main(int argc, char *argv[])
+{
+EXEC SQL BEGIN DECLARE SECTION;
+int v_id;
+char v_titre[②____];
+char v_auteur[41];
+int v_dispo;
+EXEC SQL ③____________________;
+
+v_id = atoi(argv[1]);
+EXEC SQL CONNECT TO bibliotheque USER etudiant;
+
+EXEC SQL SELECT titre, auteur, disponibles
+INTO ④________________________________
+FROM livre
+WHERE id_livre = ⑤________;
+
+if (⑥______________________)
+printf("Livre %d introuvable\n", v_id);
+else if (v_dispo == 0)
+printf("%s (%s) : aucun exemplaire disponible\n", ⑦________, v_auteur);
+else
+printf("%s (%s) : %d exemplaire(s) disponible(s)\n", v_titre, v_auteur, v_dispo);
+
+EXEC SQL ⑧______________;
+return 0;
+}
+```
+
+### 1. Complétez les trous ① à ⑧
+
+1. ① `INCLUDE sqlca;`
+2. ② `81`
+3. ③ `END DECLARE SECTION;`
+4. ④ `:v_titre, :v_auteur, :v_dispo`
+5. ⑤ `:v_id`
+6. ⑥ `sqlca.sqlcode == 100`
+7. ⑦ `v_titre`
+8. ⑧ `DISCONNECT;`
+
+### 2. Qu'affiche le programme pour ./livre 3, ./livre 6 et ./livre 9 ?
+
+- Pour `./livre 3`, le programme affichera le titre, l'auteur et le nombre d'exemplaires disponibles pour le livre avec l'ID 3.
+- Pour `./livre 6`, le programme affichera "Livre 6 introuvable" si le livre avec l'ID 6 n'existe pas dans la base de données.
+- Pour `./livre 9`, le programme affichera le titre, l'auteur et le nombre d'exemplaires disponibles pour le livre avec l'ID 9, ou "Livre 9 introuvable" si ce livre n'existe pas.
+
+### 3. Que se passe-t-il si on lance ./livre sans argument ? Proposez une correction
+
+Si on lance `./livre` sans argument, le programme tentera de convertir un argument inexistant en entier avec `atoi(argv[1])`, ce qui entraînera un comportement indéfini (probablement une valeur de 0 ou un crash).
+Correction : Ajouter une vérification du nombre d'arguments avant d'utiliser `argv[1]` :
+
+
+```c 
+if (argc != 2) {
+    fprintf(stderr, "Usage: %s <id_livre>\n", argv[0]);
+    return 1;
+}
+```
+
+### 4. Pourquoi n'a-t-on pas besoin de variable indicatrice dans ce programme ?
+
+On n'a pas besoin de variable indicatrice dans ce programme car toutes les colonnes sélectionnées (titre, auteur, disponibles) sont définies comme NOT NULL dans la table `livre`. Par conséquent, il n'y a pas de risque de rencontrer des valeurs NULL pour ces colonnes, et les variables hôtes peuvent être utilisées directement sans vérification supplémentaire.
