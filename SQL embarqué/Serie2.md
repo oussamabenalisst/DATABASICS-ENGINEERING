@@ -692,3 +692,44 @@ Emprunt 3 introuvable ou déjà rendu
 Emprunt 50 introuvable ou déjà rendu
 ```
 
+### Exercice 8 — Réflexion : quand utiliser le SQL embarqué ?
+
+### 1. Citez trois avantages et trois limites du SQL embarqué
+
+**Avantages :**
+
+1. **Intégration directe** : Le SQL embarqué permet d'intégrer directement les requêtes SQL dans le code source du programme, ce qui facilite la gestion des interactions avec la base de données.
+2. **Sécurité** : L'utilisation de variables hôtes et de paramètres permet de réduire le risque d'injection SQL, car les valeurs sont passées de manière sécurisée.
+3. **Performance** : Les requêtes SQL peuvent être précompilées, ce qui peut améliorer les performances d'exécution par rapport à l'exécution de requêtes SQL dynamiques.
+
+**Limites :**
+
+1. **Complexité de maintenance** : Le SQL embarqué peut rendre le code plus complexe à maintenir, surtout lorsqu'il y a de nombreuses requêtes SQL intégrées.
+2. **Portabilité** : Les programmes utilisant le SQL embarqué peuvent être moins portables, car ils dépendent de l'environnement d'exécution et des bibliothèques spécifiques.
+3. **Difficulté de débogage** : Le débogage des programmes avec du SQL embarqué peut être plus difficile en raison de la complexité des interactions entre le code C et les requêtes SQL.
+
+### 2. Pour chaque situation, choisissez l'approche la plus adaptée — SQL embarqué, API d'appel (JDBC), procédure / déclencheur stocké (PL/pgSQL) ou ORM — et justifiez en une ou deux phrases :
+
+| a/d | Situation                                                                                                                                      |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| a   | Une banque doit modifier un programme COBOL de calcul des intérêts qui contient déjà des centaines d'instructions EXEC SQL.                    |
+| b   | Une jeune entreprise développe une application web en Java pour réserver des salles de réunion.                                                |
+| c   | La règle « un adhérent ne peut pas avoir plus de 3 emprunts en cours » doit être respectée, quelle que soit l'application qui modifie la base. |
+| d   | Chaque nuit, un programme en C charge 2 millions de lignes dans l'entrepôt de données avec des requêtes toujours identiques.                   |
+
+| a | SQL embarqué : Le programme COBOL existant utilise déjà EXEC SQL, donc il est logique de continuer à utiliser le SQL embarqué pour les modifications. |
+| b | API d'appel (JDBC) : Pour une application web en Java, JDBC est la solution la plus adaptée pour interagir avec la base de données de manière sécurisée et efficace. |
+| c | Procédure / déclencheur stocké (PL/pgSQL) : La règle de gestion doit être appliquée au niveau de la base de données pour garantir son respect, indépendamment de l'application utilisée. |
+| d | SQL embarqué : Pour un programme en C qui exécute des requêtes identiques chaque nuit, le SQL embarqué permet d'optimiser les performances et de simplifier le code en intégrant directement les requêtes dans le programme. |
+
+### 3. Complétez le tableau de correspondance entre le SQL embarqué en C et JDBC en Java :
+
+| Notion                             | SQL embarqué (ECPG) | JDBC                                                |
+| ---------------------------------- | ------------------- | --------------------------------------------------- |
+| Envoyer une valeur à la requête    | :v_variable         | PreparedStatement.set<Type>(index, value)           |
+| Récupérer une valeur de la requête | INTO :v_variable    | ResultSet.get<Type>(index)                          |
+| Exécuter une requête               | EXEC SQL <requête>  | PreparedStatement.executeQuery() ou executeUpdate() |
+| Lire plusieurs lignes              | EXEC SQL <requête>  | ResultSet.next()                                    |
+| Détecter une erreur                | SQLCODE             | SQLException                                        |
+| Savoir si une valeur est NULL      | :v_variable IS NULL | ResultSet.wasNull()                                 |
+| Valider la transaction             | COMMIT              | Connection.commit()                                 |
