@@ -96,7 +96,7 @@ gcc -L  -lecpg biblio.o -o biblio
 
 ## Exercice 3 — Variables hôtes et indicatrices
 
-## 1. Écrivez la section de déclaration (BEGIN … END DECLARE SECTION) permettant de lire toutes les colonnes d'une ligne de livre, ainsi que le nom, le prénom et la ville d'un adhérent. Ajoutez les variables indicatrices nécessaires, et seulement celles-là. Justifiez vos choix.
+### 1. Écrivez la section de déclaration (BEGIN … END DECLARE SECTION) permettant de lire toutes les colonnes d'une ligne de livre, ainsi que le nom, le prénom et la ville d'un adhérent. Ajoutez les variables indicatrices nécessaires, et seulement celles-là. Justifiez vos choix.
 
 ```c
 EXEC SQL BEGIN DECLARE SECTION;
@@ -120,4 +120,52 @@ Justifiez vos choix :
 - Les variables `id_livre`, `titre`, `auteur`, `annee`, et `disponibles` sont déclarées pour correspondre aux colonnes de la table `livre`. Les tailles des chaînes sont augmentées de 1 pour inclure le caractère nul de fin de chaîne.
 - Les variables `nom`, `prenom`, et `ville` sont déclarées pour correspondre aux colonnes de la table `adherent`, avec des tailles également augmentées de 1 pour le caractère nul.
 
+```
+
+### 2. Chacun des extraits suivants est-il correct ? Si non, expliquez l'erreur et corrigez-la
+
+```c
+a) EXEC SQL SELECT titre INTO v_titre FROM livre WHERE id_livre = :v_id;
+b) printf("Titre : %s\n", :v_titre);
+c) EXEC SQL SELECT COUNT(*) INTO :v_nb FROM :v_table;
+d) EXEC SQL SELECT ville INTO :v_ville, :i_ville
+ FROM adherent WHERE id_adherent = 5;
+e) char v_auteur[40]; /* pour la colonne auteur VARCHAR(40) */
+f) v_titre = "La Peste";
+g) EXEC SQL UPDATE livre SET disponibles = disponibles - 1
+ WHERE id_livre = :v_id;
+h) EXEC SQL SELECT titre INTO :v_titre FROM livre WHERE auteur = 'Hugo';
+
+```
+
+a) Correct. La syntaxe est correcte pour un SELECT INTO avec une variable hôte.
+b) Correct. La syntaxe est correcte pour un printf avec une variable hôte.
+c) Correct. La syntaxe est correcte pour un SELECT COUNT avec une variable hôte.
+d) Correct. La syntaxe est correcte pour un SELECT INTO avec plusieurs variables hôtes.
+e) Incorrect. La taille du tableau `v_auteur` doit être de 41 pour inclure le caractère nul de fin de chaîne. Correction : `char v_auteur[41];`
+f) Incorrect. Les chaînes de caractères en C ne peuvent pas être assignées directement avec l'opérateur `=`. Il faut utiliser `strcpy`. Correction : `strcpy(v_titre, "La Peste");`
+g) Correct. La syntaxe est correcte pour un UPDATE avec une variable hôte.
+h) Correct. La syntaxe est correcte pour un SELECT INTO avec une variable hôte et une condition sur une colonne.
+
+### 3. On veut enregistrer un nouvel adhérent (n° 6, « Kefi Ahmed ») dont la ville n'est pas connue. Écrivez les instructions C et SQL nécessaires, en utilisant une variable indicatrice en entrée.
+
+```c
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+
+EXEC SQL BEGIN DECLARE SECTION;
+    int v_id_adherent = 6;
+    char v_nom[31] = "Kefi";
+    char v_prenom[31] = "Ahmed";
+    char v_ville[31];
+    short i_ville = -1;
+EXEC SQL END DECLARE SECTION;
+EXEC SQL INSERT INTO adherent (id_adherent, nom, prenom, ville)
+    VALUES (:v_id_adherent, :v_nom, :v_prenom, :v_ville)
+    USING :i_ville;
+if (sqlca.sqlcode != 0) {
+    printf("Erreur lors de l'insertion de l'adhérent : %d\n", sqlca.sqlcode);
+} else {
+    printf("Adhérent inséré avec succès.\n");
+}
 ```
