@@ -645,7 +645,6 @@ int main(int argc, char *argv[]) {
 
     EXEC SQL WHENEVER SQLERROR GOTO error;
 
-    // Mettre à jour la date de retour si l'emprunt n'est pas déjà rendu
     EXEC SQL UPDATE emprunt
              SET date_retour = CURRENT_DATE
              WHERE id_emprunt = :v_id_emprunt AND date_retour IS NULL;
@@ -655,14 +654,10 @@ int main(int argc, char *argv[]) {
         EXEC SQL DISCONNECT;
         return 1;
     }
-
-    // Récupérer l'id du livre concerné par l'emprunt
     EXEC SQL SELECT id_livre INTO :v_id_livre FROM emprunt WHERE id_emprunt = :v_id_emprunt;
 
-    // Augmenter le nombre d'exemplaires disponibles du livre concerné
     EXEC SQL UPDATE livre SET disponibles = disponibles + 1 WHERE id_livre = :v_id_livre;
 
-    // Valider la transaction
     EXEC SQL COMMIT;
 
     printf("Retour enregistré pour l'emprunt %d\n", v_id_emprunt);
