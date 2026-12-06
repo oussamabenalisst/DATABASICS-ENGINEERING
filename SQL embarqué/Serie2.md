@@ -343,3 +343,117 @@ Oui, le programme compile encore. La directive `EXEC SQL WHENEVER NOT FOUND CONT
 correctement après avoir atteint la fin des résultats du curseur. Le programme pourrait entrer dans une boucle infinie ou tenter d'accéder à des variables non initialisées, ce qui pourrait provoquer des erreurs d'exécution.
 
 ## Exercice 6 — Écrire un programme avec curseur
+
+### 1. Écrivez la requête SQL qui donne, pour chaque adhérent (y compris ceux qui n'ont jamais emprunté), son nom, son prénom, sa ville, son nombre total d'emprunts et son nombre d'emprunts en cours, triés par nom.
+
+```sql
+SELECT a.nom, a.prenom, a.ville,
+         COUNT(e.id_emprunt) AS total_emprunts,
+         SUM(CASE WHEN e.date_retour IS NULL THEN 1 ELSE 0 END) AS emprunts_en_cours
+FROM adherent a
+LEFT JOIN emprunt e ON a.id_adherent = e.id_adherent
+GROUP BY a.id_adherent, a.nom, a.prenom, a.ville
+ORDER BY a.nom;
+```
+
+### 2. Écrivez le programme bilan.pgc qui parcourt ce résultat avec un curseur et affiche une ligne par adhérent, sous la forme :
+
+```text
+Ben Salah Yasmine (Tunis) : 2 emprunt(s), 1 en cours
+...
+Zouari Lina (ville inconnue) : 0 emprunt(s), 0 en cours
+```
+
+```c
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+
+EXEC SQL BEGIN DECLARE SECTION;
+    char v_nom[31];
+    char v_prenom[31];
+    char v_ville[31];
+    int v_total_emprunts;
+    int v_emprunts_en_cours;
+EXEC SQL END DECLARE SECTION;
+
+EXEC SQL WHENEVER SQLERROR STOP;
+int main(void) {
+
+    EXEC SQL CONNECT TO bibliotheque USER etudiant;
+
+    EXEC SQL DECLARE c_bilan CURSOR FOR
+        SELECT a.nom, a.prenom, a.ville,
+               COUNT(e.id_emprunt) AS total_emprunts,
+               SUM(CASE WHEN e.date_retour IS NULL THEN 1 ELSE 0 END) AS emprunts_en_cours
+        FROM adherent a
+        LEFT JOIN emprunt e ON a.id_adherent = e.id_adherent
+        GROUP BY a.id_adherent, a.nom, a.prenom, a.ville
+        ORDER BY a.nom;
+
+    EXEC SQL OPEN c_bilan;
+    EXEC SQL WHENEVER NOT FOUND DO BREAK;
+
+    for (;;) {
+        EXEC SQL FETCH c_bilan INTO :v_nom, :v_prenom, :v_ville, :v_total_emprunts, :v_emprunts_en_cours;
+        printf("%s %s (%s) : %d emprunt(s), %d en cours\n", v_nom, v_prenom, v_ville[0] ? v_ville : "ville inconnue", v_total_emprunts, v_emprunts_en_cours);
+    }
+
+    EXEC SQL CLOSE c_bilan;
+    EXEC SQL DISCONNECT;
+    return 0;
+}
+
+```
+
+### 3. Donnez l'affichage complet obtenu sur les données de l'énoncé.
+
+```
+Ben Salah Yasmine (Tunis) : 2 emprunt(s), 1 en cours
+Kefi Ahmed (ville inconnue) : 0 emprunt(s), 0 en cours
+Zouari Lina (ville inconnue) : 0 emprunt(s), 0 en cours
+```
+
+### 4. Modifiez le programme pour qu'il ne traite que les adhérents d'une ville passée en argument (./bilan Tunis). Qu'affiche ./bilan Tunis ? Lina Zouari peut-elle apparaître avec cette version ? Pourquoi ?
+
+Pour modifier le programme afin qu'il ne traite que les adhérents d'une ville passée en argument, vous pouvez ajouter une condition dans la requête SQL pour filtrer par ville. Voici la version modifiée du programme :
+
+```c
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, "Usage: %s <ville>\n", argv[0]);
+        return 1;
+    }
+
+    char v_ville[31];
+    strcpy(v_ville, argv[1]);
+
+    EXEC SQL CONNECT TO bibliotheque USER etudiant;
+
+    EXEC SQL DECLARE c_bilan CURSOR FOR
+        SELECT a.nom, a.prenom, a.ville,
+               COUNT(e.id_emprunt) AS total_emprunts,
+               SUM(CASE WHEN e.date_retour IS NULL THEN 1 ELSE 0 END) AS emprunts_en_cours
+        FROM adherent a
+        LEFT JOIN emprunt e ON a.id_adherent = e.id_adherent
+        WHERE a.ville = :v_ville
+        GROUP BY a.id_adherent, a.nom, a.prenom, a.ville
+        ORDER BY a.nom;
+
+    EXEC SQL OPEN c_bilan;
+    EXEC SQL WHENEVER NOT FOUND DO BREAK;
+
+    for (;;) {
+        EXEC SQL FETCH c_bilan INTO :v_nom, :v_prenom, :v_ville, :v_total_emprunts, :v_emprunts_en_cours;
+        printf("%s %s (%s) : %d emprunt(s), %d en cours\n", v_nom, v_prenom, v_ville[0] ? v_ville : "ville inconnue", v_total_emprunts, v_emprunts_en_cours);
+    }
+
+    EXEC SQL CLOSE c_bilan;
+    EXEC SQL DISCONNECT;
+    return 0;
+}
+```
+
+
