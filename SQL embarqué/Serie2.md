@@ -1,3 +1,28 @@
+```sql
+CREATE TABLE livre (
+ id_livre INTEGER PRIMARY KEY,
+ titre VARCHAR(80) NOT NULL,
+ auteur VARCHAR(40) NOT NULL,
+ annee INTEGER,
+ disponibles INTEGER NOT NULL CHECK (disponibles >= 0) -- exemplaires en
+rayon
+);
+CREATE TABLE adherent (
+ id_adherent INTEGER PRIMARY KEY,
+ nom VARCHAR(30) NOT NULL,
+ prenom VARCHAR(30) NOT NULL,
+ ville VARCHAR(30) -- peut être NULL
+);
+CREATE TABLE emprunt (
+ id_emprunt INTEGER PRIMARY KEY,
+ id_livre INTEGER NOT NULL REFERENCES livre(id_livre),
+ id_adherent INTEGER NOT NULL REFERENCES adherent(id_adherent),
+ date_emprunt DATE NOT NULL DEFAULT CURRENT_DATE,
+ date_retour DATE -- NULL = livre pas encore rendu
+);
+CREATE SEQUENCE seq_emprunt START WITH 8; -- numérotation des emprunts
+```
+
 # Série n° 2 — SQL embarqué
 
 ## Exercice 1 — Questions de cours
@@ -69,7 +94,30 @@ gcc -L  -lecpg biblio.o -o biblio
 - d : Étape de compilation, cause probable : un point-virgule manquant avant le mot-clé 'return', correction : ajouter le point-virgule manquant.
 - e : Étape d'exécution, cause probable : la table "livres" n'existe pas dans la base de données, correction : créer la table "livres" ou vérifier le nom de la table utilisée dans le code SQL.
 
+## Exercice 3 — Variables hôtes et indicatrices
 
+## 1. Écrivez la section de déclaration (BEGIN … END DECLARE SECTION) permettant de lire toutes les colonnes d'une ligne de livre, ainsi que le nom, le prénom et la ville d'un adhérent. Ajoutez les variables indicatrices nécessaires, et seulement celles-là. Justifiez vos choix.
 
+```c
+EXEC SQL BEGIN DECLARE SECTION;
+    // Variables pour la table livre
+    int id_livre;
+    char titre[81];
+    char auteur[41];
+    int annee;
+    int disponibles;
+    // Variables pour la table adhérent
+    char nom[31];
+    char prenom[31];
+    char ville[31];
 
+EXEC SQL END DECLARE SECTION;
+```
 
+```text
+Justifiez vos choix :
+
+- Les variables `id_livre`, `titre`, `auteur`, `annee`, et `disponibles` sont déclarées pour correspondre aux colonnes de la table `livre`. Les tailles des chaînes sont augmentées de 1 pour inclure le caractère nul de fin de chaîne.
+- Les variables `nom`, `prenom`, et `ville` sont déclarées pour correspondre aux colonnes de la table `adherent`, avec des tailles également augmentées de 1 pour le caractère nul.
+
+```
