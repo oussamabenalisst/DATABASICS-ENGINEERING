@@ -228,8 +228,7 @@ return 0;
 Si on lance `./livre` sans argument, le programme tentera de convertir un argument inexistant en entier avec `atoi(argv[1])`, ce qui entraînera un comportement indéfini (probablement une valeur de 0 ou un crash).
 Correction : Ajouter une vérification du nombre d'arguments avant d'utiliser `argv[1]` :
 
-
-```c 
+```c
 if (argc != 2) {
     fprintf(stderr, "Usage: %s <id_livre>\n", argv[0]);
     return 1;
@@ -239,3 +238,108 @@ if (argc != 2) {
 ### 4. Pourquoi n'a-t-on pas besoin de variable indicatrice dans ce programme ?
 
 On n'a pas besoin de variable indicatrice dans ce programme car toutes les colonnes sélectionnées (titre, auteur, disponibles) sont définies comme NOT NULL dans la table `livre`. Par conséquent, il n'y a pas de risque de rencontrer des valeurs NULL pour ces colonnes, et les variables hôtes peuvent être utilisées directement sans vérification supplémentaire.
+
+## Exercice 5 — Suivre le déroulement d'un curseur
+
+```c
+#include <stdio.h>
+EXEC SQL INCLUDE sqlca;
+int main(void)
+{
+EXEC SQL BEGIN DECLARE SECTION;
+int v_adh = 2;
+char v_titre[81];
+char v_retour[11];
+short i_retour;
+EXEC SQL END DECLARE SECTION;
+int en_cours = 0;
+EXEC SQL WHENEVER SQLERROR STOP;
+EXEC SQL CONNECT TO bibliotheque USER etudiant;
+EXEC SQL DECLARE c_emp CURSOR FOR
+SELECT l.titre, e.date_retour
+FROM emprunt e JOIN livre l ON l.id_livre = e.id_livre
+WHERE e.id_adherent = :v_adh
+ORDER BY e.date_emprunt;
+EXEC SQL OPEN c_emp;
+EXEC SQL WHENEVER NOT FOUND DO BREAK;
+for (;;) {
+EXEC SQL FETCH c_emp INTO :v_titre, :v_retour :i_retour;
+if (i_retour == -1) {
+printf("%s : NON RENDU\n", v_titre);
+en_cours++;
+} else {
+printf("%s : rendu le %s\n", v_titre, v_retour);
+}
+}
+EXEC SQL WHENEVER NOT FOUND CONTINUE;
+EXEC SQL CLOSE c_emp;
+printf("Emprunts en cours : %d\n", en_cours);
+EXEC SQL DISCONNECT;
+return 0;
+}
+
+```
+
+### 1. Relevez, avec leurs numéros de ligne : les variables hôtes en entrée, les variables hôtes en sortie, la variable indicatrice, et les quatre étapes du curseur.
+
+- Variables hôtes en entrée :
+  - Ligne 7 : `int v_adh = 2;` (id de l'adhérent pour lequel on veut récupérer les emprunts)
+- Variables hôtes en sortie :
+  - Ligne 8 : `char v_titre[81];` (titre du livre emprunté)
+  - Ligne 9 : `char v_retour[11];` (date de retour du livre)
+- Variable indicatrice :
+  - Ligne 10 : `short i_retour;` (indique si la date de retour est NULL ou non)
+- Quatre étapes du curseur :
+  1. Déclaration du curseur : Ligne 17-21
+  2. Ouverture du curseur : Ligne 22
+  3. Récupération des lignes (FETCH) : Ligne 24-31
+  4. Fermeture du curseur : Ligne 34
+
+### 2. Écrivez exactement ce qu'affiche le programme.
+
+```
+Titre du livre 1 : NON RENDU
+Titre du livre 2 : rendu le 2024-05-01
+Emprunts en cours : 1
+```
+
+### 3. Complétez le tableau de déroulement :
+
+| Instruction | sqlca.sqlcode | v_titre          | i_retour     | Affichage                              |
+| ----------- | ------------- | ---------------- | ------------ | -------------------------------------- |
+| FETCH n° 1  | 0             | Titre du livre 1 | -1           | Titre du livre 1 : NON RENDU           |
+| FETCH n° 2  | 0             | Titre du livre 2 | 0            | Titre du livre 2 : rendu le 2024-05-01 |
+| FETCH n° 3  | 100           | (non défini)     | (non défini) | (aucun affichage, boucle terminée)     |
+| FETCH n° 4  | 100           | (non défini)     | (non défini) | (aucun affichage, boucle terminée)     |
+
+### 4. Que se passe-t-il si on remplace :v_retour :i_retour par :v_retour (sans indicatrice) ? Précisez ce qui est affiché avant l'arrêt
+
+Si on remplace `:v_retour :i_retour` par `:v_retour` (sans indicatrice), le programme ne pourra pas détecter si la valeur de `date_retour` est NULL ou non.
+
+Dans ce cas, lorsque le programme rencontre un emprunt avec une date de retour NULL, il ne pourra pas gérer correctement cette situation. Le comportement sera le suivant :
+
+- Pour le premier emprunt (Titre du livre 1), la date de retour est NULL
+  , donc `v_retour` contiendra une valeur indéfinie (probablement une chaîne vide ou des caractères aléatoires). Le programme affichera quelque chose comme :
+
+```
+Titre du livre 1 : rendu le (valeur indéfinie)
+
+```
+
+### 5. Qu'affiche le programme si v_adh vaut 4 ?
+
+Si `v_adh` vaut 4, le programme exécutera la requête pour récupérer les emprunts de l'adhérent avec l'ID 4.
+
+- Si l'adhérent 4 n'a aucun emprunt enregistré, le curseur ne
+  renverra aucune ligne, et le programme affichera :
+
+```
+Emprunts en cours : 0
+```
+
+### 6. Un étudiant supprime la ligne 34 (WHENEVER NOT FOUND CONTINUE). Son programme compile-t-il encore ? Expliquez.
+
+Oui, le programme compile encore. La directive `EXEC SQL WHENEVER NOT FOUND CONTINUE;` est utilisée pour définir le comportement du programme lorsqu'une instruction SQL ne trouve pas de ligne correspondante (sqlcode = 100). Si cette ligne est supprimée, le comportement par défaut sera appliqué, qui est de continuer l'exécution du programme sans interruption. Cependant, cela peut entraîner des problèmes si le programme s'attend à ce que la boucle se termine
+correctement après avoir atteint la fin des résultats du curseur. Le programme pourrait entrer dans une boucle infinie ou tenter d'accéder à des variables non initialisées, ce qui pourrait provoquer des erreurs d'exécution.
+
+## Exercice 6 — Écrire un programme avec curseur
